@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Orbitron", "Space Grotesk", system-ui, sans-serif;
+  --font-heading: "Space Grotesk", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #050714;
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #070b1e;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(99, 102, 241, 0.35);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(34, 211, 238, 0.55);
+  }
+}
+
+/* RPG HUD & Cyber Grid Utilities */
+.bg-starfield {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(139, 92, 246, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 80% 15%, rgba(6, 182, 212, 0.14) 0%, transparent 40%),
+    radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.1) 0%, transparent 45%),
+    linear-gradient(to bottom, #050714, #090d22 50%, #040610);
+}
+
+.cyber-grid {
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+.rpg-panel {
+  background: linear-gradient(145deg, rgba(15, 23, 48, 0.88), rgba(8, 12, 28, 0.94));
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow:
+    0 12px 40px -12px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(16px);
+}
+
+.rpg-panel-glow-cyan {
+  border-color: rgba(34, 211, 238, 0.35);
+  box-shadow:
+    0 0 30px -8px rgba(34, 211, 238, 0.25),
+    inset 0 1px 0 0 rgba(34, 211, 238, 0.15);
+}
+
+.rpg-panel-glow-purple {
+  border-color: rgba(168, 85, 247, 0.35);
+  box-shadow:
+    0 0 30px -8px rgba(168, 85, 247, 0.25),
+    inset 0 1px 0 0 rgba(168, 85, 247, 0.15);
+}
+
+.rpg-panel-glow-emerald {
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow:
+    0 0 30px -8px rgba(16, 185, 129, 0.25),
+    inset 0 1px 0 0 rgba(16, 185, 129, 0.15);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.35;
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 3s ease-in-out infinite;
+}
