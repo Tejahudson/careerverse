@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Award,
   Backpack,
+  BarChart3,
   CheckCircle2,
   Compass,
   Cpu,
@@ -18,6 +19,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { clearAnalyticsEvents, getAnalyticsSummary } from '@/engine/analytics';
 import { useGame } from '@/context/GameContext';
 import { NovaOrb } from './visuals/AvatarArt';
 
@@ -299,9 +301,15 @@ export const NovaCompanionScreen: React.FC = () => {
 // =========================================================================
 export const SettingsScreen: React.FC = () => {
   const { state, toggleSound, startDemoAsAlex, resetGame } = useGame();
+  const [analyticsSummary, setAnalyticsSummary] = useState(() => getAnalyticsSummary());
+
+  const handleClearAnalytics = () => {
+    clearAnalyticsEvents();
+    setAnalyticsSummary(getAnalyticsSummary());
+  };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
         <div className="text-xs uppercase tracking-widest text-cyan-400 font-semibold">
           System & Demo Controls
@@ -373,6 +381,78 @@ export const SettingsScreen: React.FC = () => {
             Reset Save & Return to Landing
           </button>
         </div>
+      </div>
+
+      {/* Lightweight Local Testing Analytics (Zero PII) */}
+      <div className="rpg-panel rounded-3xl p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-cyan-300" />
+            <div>
+              <h2 className="font-heading font-bold text-white text-sm">
+                Local Playtest Telemetry (No PII / No Raw Answers)
+              </h2>
+              <p className="text-[11px] text-slate-400">
+                Tracks funnel milestones & elapsed seconds locally for user-testing evaluation
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleClearAnalytics}
+            className="px-3 py-1.5 rounded-xl border border-slate-700 text-[11px] text-slate-300 hover:text-white cursor-pointer"
+          >
+            Clear Log
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div className="text-slate-400 text-[10px]">Events Logged</div>
+            <div className="font-display font-bold text-white text-base">
+              {analyticsSummary.totalEvents}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div className="text-slate-400 text-[10px]">Avg Onboarding</div>
+            <div className="font-display font-bold text-cyan-300 text-base">
+              {analyticsSummary.avgOnboardingSeconds !== null
+                ? `${analyticsSummary.avgOnboardingSeconds}s`
+                : '—'}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div className="text-slate-400 text-[10px]">Avg Mission Time</div>
+            <div className="font-display font-bold text-emerald-300 text-base">
+              {analyticsSummary.avgMissionSeconds !== null
+                ? `${analyticsSummary.avgMissionSeconds}s`
+                : '—'}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+            <div className="text-slate-400 text-[10px]">Completed / Abandoned</div>
+            <div className="font-display font-bold text-purple-300 text-base">
+              {analyticsSummary.counts.mission_completed || 0} /{' '}
+              {analyticsSummary.counts.mission_abandoned || 0}
+            </div>
+          </div>
+        </div>
+
+        {analyticsSummary.recentEvents.length > 0 && (
+          <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+            {analyticsSummary.recentEvents.map((ev) => (
+              <div
+                key={ev.id}
+                className="px-3 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800/80 flex items-center justify-between text-[11px]"
+              >
+                <span className="font-mono text-cyan-200">{ev.type}</span>
+                <span className="text-slate-400">
+                  {ev.elapsedMs ? `${Math.round(ev.elapsedMs / 1000)}s • ` : ''}
+                  {new Date(ev.timestamp).toLocaleTimeString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

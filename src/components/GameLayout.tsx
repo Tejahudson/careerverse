@@ -3,11 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Award,
   Bot,
+  CheckCircle2,
   Compass,
   Flame,
   GitBranch,
   Globe,
   Home,
+  Lock,
   Menu,
   Play,
   Settings,
@@ -60,6 +62,49 @@ export const GameLayout: React.FC = () => {
   if (!state.profile) return null;
 
   const { level, progressPercent } = getLevelProgress(state.xp);
+  const completedCount = state.completedMissions.length;
+  const uniqueWorlds = new Set(state.completedMissions.map((m) => m.worldId)).size;
+  const hasTree = Boolean(state.skillTree);
+
+  const stages = [
+    {
+      num: 1,
+      label: 'Beat 1st Simulation',
+      done: completedCount >= 1,
+      active: completedCount === 0,
+      hint: 'Play a mission',
+    },
+    {
+      num: 2,
+      label: 'Explore a 2nd World',
+      done: uniqueWorlds >= 2,
+      active: completedCount >= 1 && uniqueWorlds < 2,
+      hint: 'Compare careers',
+    },
+    {
+      num: 3,
+      label: 'Unlock Pathways & Skill Tree',
+      done: hasTree,
+      active: uniqueWorlds >= 2 && !hasTree,
+      hint: 'Reveal roadmap',
+    },
+  ];
+
+  const getNavBadge = (id: NavScreen): { locked: boolean; hint?: string } => {
+    if (id === 'skill_tree' && !hasTree) {
+      return {
+        locked: true,
+        hint: uniqueWorlds < 2 ? '2 worlds' : 'Pick path',
+      };
+    }
+    if (id === 'daily_quests' && completedCount === 0 && state.quests.length === 0) {
+      return { locked: true, hint: '1 mission' };
+    }
+    if (id === 'character_profile' && completedCount === 0) {
+      return { locked: false, hint: '0 evidence' };
+    }
+    return { locked: false };
+  };
 
   const handleNav = (id: NavScreen) => {
     navigate(id);
@@ -78,26 +123,37 @@ export const GameLayout: React.FC = () => {
             <div className="font-display font-bold text-sm text-white tracking-wider">
               CAREER<span className="text-cyan-400">VERSE</span>
             </div>
-            <div className="text-[10px] text-slate-400">AI Career Exploration RPG</div>
+            <div className="text-[10px] text-slate-400">Play to Discover</div>
           </div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Main navigation">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = state.activeScreen === item.id;
+            const badge = getNavBadge(item.id);
             return (
               <button
                 key={item.id}
                 onClick={() => handleNav(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-heading font-semibold transition cursor-pointer ${
+                className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-xs font-heading font-semibold transition cursor-pointer ${
                   active
                     ? 'bg-gradient-to-r from-cyan-500/20 to-purple-500/15 border border-cyan-400/40 text-white shadow-md shadow-cyan-500/10'
-                    : 'text-slate-400 hover:text-white hover:bg-white/5 border border-transparent'
+                    : badge.locked
+                    ? 'text-slate-500 hover:text-slate-300 hover:bg-white/5 border border-transparent'
+                    : 'text-slate-300 hover:text-white hover:bg-white/5 border border-transparent'
                 }`}
               >
-                <Icon className={`w-4 h-4 ${active ? 'text-cyan-300' : ''}`} />
-                <span>{item.label}</span>
+                <span className="flex items-center gap-3 min-w-0">
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-cyan-300' : ''}`} />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {badge.hint && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[9px] text-slate-400 shrink-0">
+                    {badge.locked && <Lock className="w-2.5 h-2.5" />}
+                    {badge.hint}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -150,10 +206,10 @@ export const GameLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
               <Zap className="w-3.5 h-3.5 text-amber-300" />
               <span className="font-display font-bold text-white">LVL {level}</span>
-              <span className="text-slate-400">({state.xp} XP)</span>
+              <span className="hidden sm:inline text-slate-400">({state.xp} XP)</span>
             </div>
 
             <span
@@ -177,6 +233,42 @@ export const GameLayout: React.FC = () => {
           </div>
         </header>
 
+        {/* 3-Stage Guided Journey Tracker (Always shows what happens next) */}
+        <div className="border-b border-slate-800/60 bg-[#060a1c]/80 px-4 sm:px-6 py-2.5">
+          <div className="max-w-7xl mx-auto grid grid-cols-3 gap-2 sm:gap-4">
+            {stages.map((st) => (
+              <div
+                key={st.num}
+                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-[11px] transition ${
+                  st.done
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
+                    : st.active
+                    ? 'border-cyan-400/45 bg-cyan-500/10 text-white'
+                    : 'border-slate-800/80 bg-slate-900/40 text-slate-500'
+                }`}
+              >
+                {st.done ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                ) : (
+                  <span
+                    className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                      st.active ? 'bg-cyan-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {st.num}
+                  </span>
+                )}
+                <div className="min-w-0 truncate">
+                  <span className="font-heading font-semibold truncate">{st.label}</span>
+                  <span className="hidden md:inline text-[10px] opacity-70 ml-1.5">
+                    • {st.done ? 'Complete' : st.hint}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Mobile Drawer */}
         <AnimatePresence>
           {mobileMenuOpen && (
@@ -189,18 +281,24 @@ export const GameLayout: React.FC = () => {
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const active = state.activeScreen === item.id;
+                const badge = getNavBadge(item.id);
                 return (
                   <button
                     key={item.id}
                     onClick={() => handleNav(item.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-heading font-semibold cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-heading font-semibold cursor-pointer ${
                       active
                         ? 'bg-cyan-500/20 text-white border border-cyan-400/40'
                         : 'text-slate-300'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    {item.label}
+                    <span className="flex items-center gap-3">
+                      <Icon className="w-4 h-4" />
+                      {item.label}
+                    </span>
+                    {badge.hint && (
+                      <span className="text-[10px] text-slate-400">{badge.hint}</span>
+                    )}
                   </button>
                 );
               })}
@@ -223,10 +321,10 @@ export const GameLayout: React.FC = () => {
           <AnimatePresence mode="wait">
             <motion.div
               key={state.activeScreen}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
             >
               {state.activeScreen === 'adventure_home' && <AdventureHomeScreen />}
               {state.activeScreen === 'world_map' && <WorldMapScreen />}

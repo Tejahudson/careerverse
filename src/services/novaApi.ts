@@ -8,6 +8,8 @@ import type {
   NovaInsight,
   NovaMessage,
   Quest,
+  SimLogEntry,
+  SimOutcomeTier,
   SkillTree,
   WorldId,
 } from '@shared/types';
@@ -23,6 +25,7 @@ function buildPlayerContext(state: GameState) {
       difficultyFeedback: m.difficultyFeedback,
       writtenResponse: m.writtenResponse,
       decisions: m.decisions,
+      outcomeTier: m.outcomeTier,
     })),
     attributes: state.attributes,
     selectedPathwayId: state.selectedPathwayId,
@@ -65,6 +68,11 @@ export async function analyzeMissionWithNova(params: {
   writtenResponse: string;
   enjoyment: EnjoymentRating;
   difficultyFeedback: DifficultyRating;
+  outcomeTier?: SimOutcomeTier;
+  initialWorldState?: Record<string, number>;
+  finalWorldState?: Record<string, number>;
+  decisionLog?: SimLogEntry[];
+  evidenceCollected?: string[];
   state: GameState;
 }): Promise<{ analysis: MissionAnalysis; insight: NovaInsight }> {
   return postJson('/api/nova/analyze-mission', {
@@ -75,6 +83,11 @@ export async function analyzeMissionWithNova(params: {
     writtenResponse: params.writtenResponse,
     enjoyment: params.enjoyment,
     difficultyFeedback: params.difficultyFeedback,
+    outcomeTier: params.outcomeTier,
+    initialWorldState: params.initialWorldState,
+    finalWorldState: params.finalWorldState,
+    decisionLog: params.decisionLog,
+    evidenceCollected: params.evidenceCollected,
     context: buildPlayerContext(params.state),
   });
 }

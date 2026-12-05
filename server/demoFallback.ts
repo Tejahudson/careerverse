@@ -34,6 +34,9 @@ export function buildDemoMissionAnalysis(params: {
   writtenResponse: string;
   enjoyment: EnjoymentRating;
   difficultyFeedback: DifficultyRating;
+  outcomeTier?: string;
+  finalWorldState?: Record<string, number>;
+  evidenceCollected?: string[];
   context: PlayerContextPayload;
 }): { analysis: MissionAnalysis; insight: NovaInsight } {
   const {
@@ -44,6 +47,8 @@ export function buildDemoMissionAnalysis(params: {
     writtenResponse,
     enjoyment,
     difficultyFeedback,
+    outcomeTier,
+    evidenceCollected,
     context,
   } = params;
 
@@ -102,20 +107,32 @@ export function buildDemoMissionAnalysis(params: {
       ? ' Because you flagged the difficulty as high, NOVA will calibrate upcoming quests with gentler scaffolding.'
       : '';
 
+  const outcomeNote = outcomeTier
+    ? `Outcome: ${outcomeTier}. `
+    : '';
+  const evidenceNote =
+    evidenceCollected && evidenceCollected.length > 0
+      ? `Key observed actions: ${evidenceCollected.slice(0, 2).join('; ')}. `
+      : '';
+
   const analysis: MissionAnalysis = {
-    consequencesSummary: `Across ${decisionKeys.length} decision checkpoints in "${missionTitle}", your choices reshaped how the team handled constraints. Your written rationale (${noteSnippet}) shows deliberate cause-and-effect thinking rather than random guessing.`,
+    consequencesSummary: `${outcomeNote}Across ${decisionKeys.length} decision checkpoints in "${missionTitle}", your choices reshaped the live situation. ${evidenceNote}Your in-world message (${noteSnippet}) shows deliberate cause-and-effect thinking.`,
     whatYouLearned: [
       `How real ${worldId.replace('_', ' ')} practitioners weigh competing constraints instead of chasing one "perfect" answer.`,
       'Why validating assumptions early prevents costly downstream rework.',
       'How to communicate trade-offs clearly to teammates or stakeholders.',
     ],
     demonstratedSkills: skillByWorld[worldId],
-    selfReportedVsDemonstrated: `Self-reported vs. Demonstrated: ${enjoymentText} Meanwhile, your actual step decisions demonstrated ${skillByWorld[worldId][0]} and ${skillByWorld[worldId][1]}.${difficultyNote}`,
+    selfReportedVsDemonstrated: `Self-reported vs. Demonstrated: ${enjoymentText} Meanwhile, your actual step decisions demonstrated ${skillByWorld[worldId][0]} and ${skillByWorld[worldId][1]}.${
+      outcomeTier === 'Mission Setback'
+        ? ' Note: a tough simulation outcome never means a career is wrong for you—it highlights which trade-offs to test differently next run!'
+        : ''
+    }${difficultyNote}`,
     tradeoffsExplained:
       'Every decision in this simulation involved balancing immediate speed against long-term reliability and user trust—the exact tension professionals navigate daily.',
     recommendedNextMissionId: nextMissionId,
     recommendedReason: nextReason,
-    novaComment: `Nice work, ${context.profile.name}! Completing "${missionTitle}" added concrete gameplay evidence to your explorer dossier.${difficultyNote}`,
+    novaComment: `Nice work, ${context.profile.name}! Completing "${missionTitle}" (${outcomeTier || 'Completed'}) added concrete gameplay evidence to your explorer dossier.${difficultyNote}`,
     mode: 'demo',
   };
 

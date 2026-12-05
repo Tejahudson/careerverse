@@ -1,4 +1,5 @@
 import React from 'react';
+import { MotionConfig } from 'framer-motion';
 import { GameProvider, useGame } from '@/context/GameContext';
 import { AmbientParticles } from '@/components/visuals/WorldIllustrations';
 import { LandingPage } from '@/components/LandingPage';
@@ -19,9 +20,11 @@ const AppShell: React.FC = () => {
 
 export const App: React.FC = () => {
   return (
-    <GameProvider>
-      <AppShell />
-    </GameProvider>
+    <MotionConfig reducedMotion="user">
+      <GameProvider>
+        <AppShell />
+      </GameProvider>
+    </MotionConfig>
   );
 };
 
