@@ -38,6 +38,7 @@ export interface PlayerProfile {
   avatarId: AvatarId;
   isDemo: boolean;
   createdAt: string;
+  profileCompletedDetails?: boolean;
 }
 
 export interface AttributeScore {
@@ -124,6 +125,184 @@ export type MissionStep =
       guidingQuestions: string[];
     };
 
+// =========================================================================
+// REACTIVE SIMULATION ENGINE TYPES (Deterministic, State-Driven)
+// =========================================================================
+
+export type SimSceneType =
+  | 'startup_warroom'
+  | 'traffic_grid'
+  | 'flood_telemetry'
+  | 'botanical_lab'
+  | 'cold_chain'
+  | 'fashion_studio'
+  | 'museum_floor'
+  | 'fintech_ledger';
+
+export type SimOutcomeTier = 'Mission Success' | 'Partial Success' | 'Mission Setback';
+
+export interface SimMeterConfig {
+  key: string;
+  label: string;
+  prefix?: string;
+  unit?: string;
+  min: number;
+  max: number;
+  goodDirection: 'up' | 'down' | 'range';
+  targetRange?: [number, number];
+  accent: 'cyan' | 'emerald' | 'amber' | 'purple' | 'rose';
+}
+
+export interface SimNpc {
+  id: string;
+  name: string;
+  role: string;
+  accentColor: string;
+  specialty: string;
+  initialQuote: string;
+}
+
+export interface SimCondition {
+  varMin?: Record<string, number>;
+  varMax?: Record<string, number>;
+  hasFlags?: string[];
+  notFlags?: string[];
+}
+
+export interface SimLogEntry {
+  nodeId: string;
+  title: string;
+  choiceLabel: string;
+  stateSummary: string;
+  npcSpeaker?: string;
+  npcReaction?: string;
+}
+
+export interface SimState {
+  vars: Record<string, number>;
+  flags: Record<string, boolean>;
+  discoveredClues: string[];
+  log: SimLogEntry[];
+}
+
+export interface SimOption {
+  id: string;
+  label: string;
+  detail: string;
+  tradeoff: string;
+  availableIf?: SimCondition;
+  unavailableReason?: string;
+  effects?: Record<string, number>;
+  setFlags?: Record<string, boolean>;
+  discoverClue?: string;
+  npcReaction?: {
+    npcId: string;
+    text: string;
+  };
+  impactScore: Partial<Record<AttributeKey, number>>;
+  evidenceNote?: string;
+  nextNodeId?: string;
+}
+
+export interface SimAllocationBucket extends AllocationBucket {
+  effectsPerStep?: Record<string, number>;
+}
+
+export interface SimRankingEffect {
+  topItemId: string;
+  effects: Record<string, number>;
+  npcReaction: { npcId: string; text: string };
+  evidenceNote: string;
+}
+
+export interface SimPuzzleOption extends PuzzleOption {
+  effects?: Record<string, number>;
+  setFlags?: Record<string, boolean>;
+  discoverClue?: string;
+  npcReaction?: { npcId: string; text: string };
+  impactScore: Partial<Record<AttributeKey, number>>;
+  evidenceNote?: string;
+}
+
+export interface SimDynamicPrompt {
+  condition: SimCondition;
+  prompt: string;
+  alertBanner?: string;
+  npcPrompt?: { npcId: string; text: string };
+}
+
+export interface SimNode {
+  id: string;
+  title: string;
+  prompt: string;
+  alertBanner?: string;
+  npcPrompt?: { npcId: string; text: string };
+  dynamicPrompts?: SimDynamicPrompt[];
+  type: 'decision' | 'allocation' | 'ranking' | 'puzzle' | 'comms';
+  nextNodeId?: string;
+  // decision
+  options?: SimOption[];
+  // allocation
+  unit?: string;
+  budgetVar?: string; // if present, max allocatable equals current worldState.vars[budgetVar]
+  fixedBudget?: number;
+  requireFullAllocation?: boolean;
+  buckets?: SimAllocationBucket[];
+  allocationDefaultNpcReaction?: { npcId: string; text: string };
+  // ranking
+  items?: RankingItem[];
+  rankingEffects?: SimRankingEffect[];
+  // puzzle
+  clues?: string[];
+  puzzleOptions?: SimPuzzleOption[];
+  // comms (in-world roleplay communication)
+  commsRecipient?: string;
+  commsChannel?: string;
+  commsPlaceholder?: string;
+  commsStarterChips?: string[];
+  commsMinLength?: number;
+}
+
+export interface SimOutcomeRule {
+  tier: SimOutcomeTier;
+  condition?: SimCondition; // evaluated in order; last fallback has no condition
+  headline: string;
+  accomplished: string[];
+  differently: string[];
+  xpMultiplier: number; // e.g. 1.15 for Mission Success, 1.0 for Partial, 0.85 for Setback (never 0!)
+}
+
+export interface ReactiveSimulationConfig {
+  hookHeadline: string;
+  hookAlert: string;
+  stakesSummary: string;
+  sceneType: SimSceneType;
+  initialVars: Record<string, number>;
+  initialFlags?: Record<string, boolean>;
+  meters: SimMeterConfig[];
+  npcs: SimNpc[];
+  objectives: Array<{
+    id: string;
+    label: string;
+    condition: SimCondition;
+  }>;
+  startNodeId: string;
+  nodes: Record<string, SimNode>;
+  outcomeRules: SimOutcomeRule[];
+}
+
+export interface SimOutcomeResult {
+  tier: SimOutcomeTier;
+  headline: string;
+  accomplished: string[];
+  differently: string[];
+  evidenceCollected: string[];
+  xpEarned: number;
+  initialVars: Record<string, number>;
+  finalVars: Record<string, number>;
+  keyDecisions: SimLogEntry[];
+}
+
 export interface Mission {
   id: string;
   worldId: WorldId;
@@ -137,6 +316,7 @@ export interface Mission {
   description: string;
   briefing: string;
   steps: MissionStep[];
+  simulation?: ReactiveSimulationConfig;
   isGenerated?: boolean;
   generatedReason?: string;
 }
@@ -165,6 +345,12 @@ export interface MissionRecord {
   xpEarned: number;
   attributeGains: Partial<Record<AttributeKey, number>>;
   analysis: MissionAnalysis;
+  outcomeTier?: SimOutcomeTier;
+  bestOutcomeTier?: SimOutcomeTier;
+  replayCount?: number;
+  initialWorldState?: Record<string, number>;
+  finalWorldState?: Record<string, number>;
+  evidenceCollected?: string[];
 }
 
 export interface CareerPathway {
@@ -199,8 +385,8 @@ export interface SkillNode {
   estimatedEffort: string;
   practicalChallenge: string;
   state: SkillNodeState;
-  tier: number; // 0..5 horizontal/vertical progression
-  lane: number; // 0..2 branch lane
+  tier: number;
+  lane: number;
 }
 
 export interface SkillTree {

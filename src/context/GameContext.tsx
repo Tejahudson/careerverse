@@ -11,6 +11,8 @@ import type {
   NavScreen,
   PlayerProfile,
   Quest,
+  SimLogEntry,
+  SimOutcomeTier,
   SkillNodeState,
   WorldId,
 } from '@shared/types';
@@ -21,6 +23,7 @@ import {
   createInitialGameState,
   evaluateAchievements,
 } from '@/engine/progression';
+import { trackEvent } from '@/engine/analytics';
 import { soundEngine } from '@/engine/sound';
 import {
   adaptQuestWithNova,
@@ -52,6 +55,7 @@ interface GameContextValue {
   clearNovaError: () => void;
   startOnboarding: () => void;
   completeOnboarding: (profile: PlayerProfile) => void;
+  updateProfileDetails: (patch: Partial<PlayerProfile>) => void;
   startDemoAsAlex: () => void;
   resetGame: () => void;
   toggleSound: () => void;
@@ -65,6 +69,12 @@ interface GameContextValue {
     difficultyFeedback: DifficultyRating;
     attributeGains: Partial<Record<AttributeKey, number>>;
     evidenceNotes: Partial<Record<AttributeKey, string>>;
+    outcomeTier?: SimOutcomeTier;
+    initialWorldState?: Record<string, number>;
+    finalWorldState?: Record<string, number>;
+    decisionLog?: SimLogEntry[];
+    evidenceCollected?: string[];
+    xpOverride?: number;
   }) => Promise<MissionRecord>;
   requestCareerRecommendations: () => Promise<void>;
   updatePathwayStatus: (
@@ -183,11 +193,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const startOnboarding = () => {
     soundEngine.playClick();
+    trackEvent('onboarding_started');
     setShowOnboardingModal(true);
   };
 
   const completeOnboarding = (profile: PlayerProfile) => {
     soundEngine.playMissionComplete();
+    trackEvent('onboarding_completed', { educationLevel: profile.educationLevel });
     setState((prev) => ({
       ...prev,
       hasOnboarded: true,
@@ -197,16 +209,35 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         {
           id: `nova-onboard-${Date.now()}`,
           sender: 'nova',
-          text: `Welcome to CareerVerse, ${profile.name}! You start at Level 1 with an open horizon—no career label forced. Pick any world on the map to begin your first simulation.`,
+          text: `Welcome to CareerVerse, ${profile.name}! You start at Level 1 with an open horizon—no career label forced. Jump into your first mission right away!`,
           timestamp: new Date().toISOString(),
           suggestedAction: {
-            label: 'Explore World Map',
-            screen: 'world_map',
+            label: 'Play First Mission',
+            screen: 'adventure_home',
           },
         },
       ],
     }));
     setShowOnboardingModal(false);
+  };
+
+  const updateProfileDetails = (patch: Partial<PlayerProfile>) => {
+    soundEngine.playAdvance();
+    setState((prev) => {
+      if (!prev.profile) return prev;
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...patch,
+        },
+      };
+    });
+    pushToast({
+      title: 'Explorer Profile Updated',
+      subtitle: 'NOVA will use your interests & schedule for recommendations',
+      tone: 'nova',
+    });
   };
 
   const startDemoAsAlex = () => {
@@ -266,6 +297,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     opts?: { worldId?: WorldId | null; missionId?: string | null }
   ) => {
     soundEngine.playClick();
+    if (
+      state.activeScreen === 'active_missions' &&
+      screen !== 'active_missions' &&
+      state.activeMissionId
+    ) {
+      trackEvent('mission_abandoned', { missionId: state.activeMissionId });
+    }
     setState((prev) => ({
       ...prev,
       activeScreen: screen,
@@ -277,12 +315,23 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const launchMission = (missionId: string) => {
     soundEngine.playAdvance();
     const found = allMissions.find((m) => m.id === missionId);
+    if (state.completedMissions.length === 0) {
+      trackEvent('first_mission_started', { missionId });
+    } else if (state.completedMissions.length === 1) {
+      trackEvent('second_mission_started', { missionId });
+    }
     setState((prev) => ({
       ...prev,
       activeScreen: 'active_missions',
       activeWorldId: found ? found.worldId : prev.activeWorldId,
       activeMissionId: missionId,
     }));
+  };
+
+  const TIER_RANK: Record<SimOutcomeTier, number> = {
+    'Mission Setback': 1,
+    'Partial Success': 2,
+    'Mission Success': 3,
   };
 
   const submitMissionCompletion: GameContextValue['submitMissionCompletion'] = async ({
@@ -293,9 +342,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     difficultyFeedback,
     attributeGains,
     evidenceNotes,
+    outcomeTier,
+    initialWorldState,
+    finalWorldState,
+    decisionLog,
+    evidenceCollected,
+    xpOverride,
   }) => {
     setIsNovaBusy(true);
     setNovaError(null);
+
+    const existingRecord = state.completedMissions.find((m) => m.missionId === mission.id);
+    const isReplay = Boolean(existingRecord);
 
     try {
       const { analysis, insight } = await analyzeMissionWithNova({
@@ -306,11 +364,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         writtenResponse,
         enjoyment,
         difficultyFeedback,
+        outcomeTier,
+        initialWorldState,
+        finalWorldState,
+        decisionLog,
+        evidenceCollected,
         state,
       });
 
       const effortBonus = writtenResponse.trim().length >= 30 ? 30 : 15;
-      const xpEarned = mission.xpReward + effortBonus;
+      const baseEarned = (xpOverride ?? mission.xpReward) + effortBonus;
+      // Prevent replay farming: replaying lets students test alternative strategies without inflating XP
+      const xpEarned = isReplay ? 0 : baseEarned;
+
+      const bestOutcomeTier: SimOutcomeTier | undefined =
+        outcomeTier && existingRecord?.bestOutcomeTier
+          ? TIER_RANK[outcomeTier] >= TIER_RANK[existingRecord.bestOutcomeTier]
+            ? outcomeTier
+            : existingRecord.bestOutcomeTier
+          : outcomeTier || existingRecord?.bestOutcomeTier;
 
       const record: MissionRecord = {
         missionId: mission.id,
@@ -322,31 +394,45 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         enjoyment,
         difficultyFeedback,
         xpEarned,
-        attributeGains,
+        attributeGains: isReplay ? {} : attributeGains,
         analysis,
+        outcomeTier,
+        bestOutcomeTier,
+        replayCount: (existingRecord?.replayCount ?? 0) + (isReplay ? 1 : 0),
+        initialWorldState,
+        finalWorldState,
+        evidenceCollected,
       };
+
+      trackEvent('mission_completed', {
+        missionId: mission.id,
+        outcomeTier: outcomeTier || 'Completed',
+        isReplay,
+      });
 
       soundEngine.playMissionComplete();
 
       setState((prev) => {
         const nextAttrs = { ...prev.attributes };
-        (Object.keys(attributeGains) as AttributeKey[]).forEach((k) => {
-          const gain = attributeGains[k] || 0;
-          if (gain > 0) {
-            const current = nextAttrs[k];
-            const prevScore = current.score ?? 30; // base 30 once first concrete evidence exists
-            const updatedScore = Math.min(100, prevScore + gain);
-            const note =
-              evidenceNotes[k] ||
-              `Demonstrated in "${mission.title}" (${mission.roleSimulated})`;
-            nextAttrs[k] = {
-              ...current,
-              score: updatedScore,
-              evidenceCount: current.evidenceCount + 1,
-              evidence: [note, ...current.evidence].slice(0, 5),
-            };
-          }
-        });
+        if (!isReplay) {
+          (Object.keys(attributeGains) as AttributeKey[]).forEach((k) => {
+            const gain = attributeGains[k] || 0;
+            if (gain > 0) {
+              const current = nextAttrs[k];
+              const prevScore = current.score ?? 30;
+              const updatedScore = Math.min(100, prevScore + gain);
+              const note =
+                evidenceNotes[k] ||
+                `Demonstrated in "${mission.title}" (${mission.roleSimulated})`;
+              nextAttrs[k] = {
+                ...current,
+                score: updatedScore,
+                evidenceCount: current.evidenceCount + 1,
+                evidence: [note, ...current.evidence].slice(0, 5),
+              };
+            }
+          });
+        }
 
         const updatedCompleted = [
           ...prev.completedMissions.filter((m) => m.missionId !== mission.id),
@@ -355,11 +441,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         const nextArtifact = {
           id: `art-${mission.id}-${Date.now()}`,
-          title: `${mission.title} Dossier`,
+          title: `${mission.title} Dossier${isReplay ? ' (Alt Run)' : ''}`,
           type: 'Mission Artifact' as const,
           worldId: mission.worldId,
           earnedAt: record.completedAt,
-          summary: analysis.demonstratedSkills.join(' • '),
+          summary: `${outcomeTier ? outcomeTier + ' • ' : ''}${analysis.demonstratedSkills.join(
+            ' • '
+          )}`,
         };
 
         const draft: GameState = {
@@ -367,7 +455,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           attributes: nextAttrs,
           completedMissions: updatedCompleted,
           novaInsight: insight,
-          inventory: [nextArtifact, ...prev.inventory],
+          inventory: isReplay ? prev.inventory : [nextArtifact, ...prev.inventory],
           aiStatus: {
             ...prev.aiStatus,
             lastMode: analysis.mode,
@@ -394,7 +482,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return applyAchievementAndLevelUpdates(
           draft,
           xpEarned,
-          `${mission.title} completed`
+          isReplay ? undefined : `${mission.title} completed`
         );
       });
 
@@ -413,6 +501,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setNovaError(null);
     try {
       const res = await generateCareerRecommendations(state);
+      trackEvent('career_pathway_revealed', { count: res.pathways.length });
       soundEngine.playUnlock();
       setState((prev) => ({
         ...prev,
@@ -466,6 +555,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           pathwayTitle: target.title,
           state,
         });
+        trackEvent('skill_tree_unlocked', { pathwayId: target.id });
         const questPlan = await generateQuestPlan({
           state,
           pathwayTitle: target.title,
@@ -760,6 +850,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearNovaError: () => setNovaError(null),
         startOnboarding,
         completeOnboarding,
+        updateProfileDetails,
         startDemoAsAlex,
         resetGame,
         toggleSound,

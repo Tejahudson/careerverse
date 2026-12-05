@@ -50,6 +50,11 @@ app.post('/api/nova/analyze-mission', async (req, res) => {
     writtenResponse,
     enjoyment,
     difficultyFeedback,
+    outcomeTier,
+    initialWorldState,
+    finalWorldState,
+    decisionLog,
+    evidenceCollected,
     context,
   } = req.body || {};
 
@@ -66,6 +71,9 @@ app.post('/api/nova/analyze-mission', async (req, res) => {
     writtenResponse: writtenResponse || '',
     enjoyment: enjoyment || 'interesting',
     difficultyFeedback: difficultyFeedback || 'just_right',
+    outcomeTier,
+    finalWorldState,
+    evidenceCollected,
     context,
   });
 
@@ -82,8 +90,13 @@ Just Completed Mission:
 - Mission ID: ${missionId}
 - Title: ${missionTitle}
 - World: ${worldId}
+- Outcome Tier: ${outcomeTier || 'Completed'}
+- Initial World State: ${JSON.stringify(initialWorldState || {})}
+- Final World State: ${JSON.stringify(finalWorldState || {})}
+- Decision Log: ${JSON.stringify(decisionLog || [])}
+- Evidence Collected: ${JSON.stringify(evidenceCollected || [])}
 - Decisions Made: ${JSON.stringify(decisions)}
-- Written Response: ${JSON.stringify(writtenResponse)}
+- In-World Written Message: ${JSON.stringify(writtenResponse)}
 - Self-reported Enjoyment: ${enjoyment}
 - Difficulty Feedback: ${difficultyFeedback}
 
@@ -91,7 +104,7 @@ Available Mission IDs to recommend next:
 debug-the-future, neural-sentinel, research-lab, biotech-cleanroom, creative-campaign, sonic-architect, startup-crisis, campus-market-launch
 
 Tasks:
-1. Analyze the student's actual mission decisions and written response, explaining real trade-offs.
+1. Analyze the student's actual mission decisions, world-state shifts, outcome (${outcomeTier || 'Completed'}), and written communication, explaining real trade-offs. Never treat a Mission Setback as career unsuitability—frame setbacks as learning signals.
 2. Distinguish demonstrated skills vs. self-reported enjoyment/interests.
 3. Recommend one uncompleted mission ID and explain why.
 4. Update "What NOVA has learned about you" across all completed missions so far.

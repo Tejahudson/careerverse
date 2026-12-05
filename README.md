@@ -31,9 +31,9 @@ As a result, students choose blindly—either following peer trends or guessing 
 
 ## 4. Key Features
 
-1. **Cinematic Landing & Game-Style Character Creation:** 6 custom SVG RPG avatars, optional career aspirations, favourite subjects, interests, and weekly learning-time calibration.
+1. **Streamlined Onboarding & 3-Stage Journey Tracker:** Enter gameplay in under 30 seconds (Name + Stage + Avatar); favourite subjects & sparks are gathered progressively after Mission 1. A persistent 3-Stage Journey Bar (`Beat 1st Simulation → Explore 2nd World → Unlock Pathways & Skill Tree`) and Mystery Dossier show what unlocks next.
 2. **Interactive Career Universe (World Map):** 4 illustrated regions with mission cards, difficulty tiers, completion badges, and exploration insights.
-3. **Career Simulation Engine (8 Core Missions + AI Follow-Ups):** Mixes branching decisions with trade-offs, live budget/resource allocation sliders, priority ranking, data/logic puzzles, and short written reasoning.
+3. **Deterministic Reactive Simulation Engine (8 Core Missions):** All 8 missions run on a state-driven simulation engine (`src/engine/simulationEngine.ts`) featuring live world-state meters (e.g., ₹10,000 budget, Customer Trust, Stability, Morale, Grid Flow), conditional branching & unlocked options, NPC teammate reactions (e.g., *Aarav, Diya, Kabir* in *Startup Crisis*), interactive visual scenes, in-world team comms with thought-starter chips, and 3 meaningful outcomes (*Mission Success*, *Partial Success*, *Mission Setback*) with replay farming protection.
 4. **NOVA AI Game Master:** Context-aware mentor persisting onboarding info, mission history, reflections, enjoyment signals, difficulty feedback, and active pathways.
 5. **RPG Character Profile & Radar Chart:** 6 exploratory attributes (*Analytical Problem-Solving, Creativity, Communication, Collaboration & Leadership, Technical Curiosity, Research & Observation*) backed by mission evidence logs.
 6. **Dynamic Career Recommendations:** Generates 3 evidence-cited pathways that players can **Select**, **Explore**, or **Reject**.
@@ -56,15 +56,17 @@ CareerVerse/
 ├── src/
 │   ├── context/GameContext.tsx  # Persistent RPG state, XP/leveling, NOVA orchestration
 │   ├── data/
-│   │   ├── worlds.ts            # 4 Career Worlds metadata & coordinates
-│   │   ├── missions.ts          # 8 multi-step playable career simulations
-│   │   └── opportunities.ts     # Clearly labelled sample Side Quest opportunities
+│   │   ├── worlds.ts              # 4 Career Worlds metadata & coordinates
+│   │   ├── missions.ts            # 8 core missions + Startup Crisis reference simulation
+│   │   ├── reactiveSimulations.ts # Reactive state-driven configs for the other 7 missions
+│   │   └── opportunities.ts       # Clearly labelled sample Side Quest opportunities
 │   ├── engine/
-│   │   ├── progression.ts       # XP thresholds, achievements, attribute rules, Alex demo preset
-│   │   └── sound.ts             # Web Audio API synth RPG sound effects
-│   ├── services/novaApi.ts      # Frontend client for server-side NOVA endpoints
-│   └── components/              # Modular UI screens, SVG avatars, radar chart, skill tree
-├── .env.example
+│   │   ├── simulationEngine.ts    # Deterministic world-state, branching & outcome engine
+│   │   ├── analytics.ts           # Privacy-conscious local playtest telemetry (zero PII)
+│   │   ├── progression.ts         # XP thresholds, achievements, attribute rules, Alex preset
+│   │   └── sound.ts               # Web Audio API synth RPG sound effects
+│   ├── services/novaApi.ts        # Frontend client for server-side NOVA endpoints
+│   └── components/                # Modular UI screens, reactive scene visuals, radar & skill tree
 ├── vite.config.ts
 └── package.json
 ```
@@ -87,11 +89,13 @@ CareerVerse/
    npm install
    ```
 2. **Configure environment variables:**
-   Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
+   Create a `.env` file in the project root:
+   ```env
+   PORT=3001
+   GEMINI_API_KEY=your_key_here
+   GEMINI_MODEL=gemini-3.5-flash-lite
    ```
-   (Optional) Add your Google Gemini API key inside `.env`—see Section 8.
+   *(Optional: omit `GEMINI_API_KEY` to run in clearly labelled Demo AI Simulation mode.)*
 3. **Run in development mode (Client + Express API server):**
    ```bash
    npm run dev
@@ -124,7 +128,8 @@ CareerVerse keeps your API key strictly server-side (never exposed via `VITE_` v
 
 ## 10. Prototype Limitations
 
-- **Client-Side Persistence:** Player save state is stored in `localStorage` rather than a multi-user cloud database (PostgreSQL/Firebase) for zero-friction prototyping.
+- **Client-Side Persistence & Telemetry:** Player save state (`careerverse_save_v1`) and privacy-conscious playtest analytics (`careerverse_analytics_v1`, zero PII or raw text) are stored locally in browser `localStorage` rather than a multi-user cloud database.
+- **Deterministic Simulation Scope:** World-state variables (e.g., ₹10,000 startup budget, 45% initial trust, 50% stability) are illustrative gameplay parameters designed to teach real trade-offs—never real-world psychometric or financial forecasts.
 - **Sample Real-World Opportunities:** The Side Quests section displays clearly labelled sample Indian hackathons, workshops, and scholarships rather than live-scraped external deadlines.
 - **Educational Scope:** Medical Kingdom scenarios are intentionally non-clinical and focus on scientific inquiry and biotech logistics.
 

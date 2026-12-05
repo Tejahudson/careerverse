@@ -1,6 +1,7 @@
 import type { Mission } from '@shared/types';
+import { EXTRA_REACTIVE_SIMULATIONS } from './reactiveSimulations';
 
-export const CORE_MISSIONS: Mission[] = [
+const BASE_CORE_MISSIONS: Mission[] = [
   // =========================================================================
   // TECHNOLOGY CITY (2 Missions)
   // =========================================================================
@@ -656,6 +657,399 @@ export const CORE_MISSIONS: Mission[] = [
       'You lead a 3-person student productivity startup with ₹10,000 left and 7 days until launch. Beta users are complaining about usability. Save the launch!',
     briefing:
       'Your app "StudyPulse" helps Class 10–12 students plan revision. Beta feedback just came in: 42% quit during onboarding, support inbox has 65 tickets, and your 3 teammates (Aarav: Frontend, Diya: Design, Kabir: Growth) await your call.',
+    simulation: {
+      hookAlert: 'LAUNCH CRISIS: 42% Beta User Drop-Off',
+      hookHeadline: '7 Days. ₹10,000 Left. 3 Teammates Waiting on Your Call.',
+      stakesSummary:
+        'StudyPulse launches in 7 days. Right now customers complain onboarding feels confusing and slow on older phones. You must investigate, manage cash & days, coordinate Aarav, Diya, and Kabir, and reach launch day with a stable, trusted product.',
+      sceneType: 'startup_warroom',
+      initialVars: {
+        budget: 10000,
+        daysLeft: 7,
+        trust: 45,
+        morale: 70,
+        stability: 50,
+      },
+      meters: [
+        { key: 'budget', label: 'Budget', prefix: '₹', min: 0, max: 10000, goodDirection: 'up', accent: 'amber' },
+        { key: 'daysLeft', label: 'Days Left', unit: 'd', min: 0, max: 7, goodDirection: 'up', accent: 'cyan' },
+        { key: 'trust', label: 'Customer Trust', unit: '%', min: 0, max: 100, goodDirection: 'up', accent: 'emerald' },
+        { key: 'morale', label: 'Team Morale', unit: '%', min: 0, max: 100, goodDirection: 'up', accent: 'purple' },
+        { key: 'stability', label: 'Stability', unit: '%', min: 0, max: 100, goodDirection: 'up', accent: 'cyan' },
+      ],
+      npcs: [
+        {
+          id: 'aarav',
+          name: 'Aarav',
+          role: 'Technical Lead',
+          accentColor: '#22d3ee',
+          specialty: 'Stability & mobile performance',
+          initialQuote: 'Step 2 PDF parsing is timing out on budget Android phones.',
+        },
+        {
+          id: 'diya',
+          name: 'Diya',
+          role: 'Designer',
+          accentColor: '#c084fc',
+          specialty: 'Onboarding & user clarity',
+          initialQuote: 'Students don’t even have syllabus PDFs saved on mobile!',
+        },
+        {
+          id: 'kabir',
+          name: 'Kabir',
+          role: 'Co-Founder',
+          accentColor: '#fbbf24',
+          specialty: 'Growth, runway & support',
+          initialQuote: 'We only have ₹10,000—every rupee needs to protect launch day.',
+        },
+      ],
+      objectives: [
+        { id: 'obj-trust', label: 'Customer Trust ≥ 65%', condition: { varMin: { trust: 65 } } },
+        { id: 'obj-stab', label: 'Product Stability ≥ 65%', condition: { varMin: { stability: 65 } } },
+        { id: 'obj-morale', label: 'Team Morale ≥ 55%', condition: { varMin: { morale: 55 } } },
+        { id: 'obj-cash', label: 'Stay Solvent (Budget ≥ ₹0)', condition: { varMin: { budget: 0 } } },
+      ],
+      startNodeId: 'sc-day1-triage',
+      nodes: {
+        'sc-day1-triage': {
+          id: 'sc-day1-triage',
+          title: 'Day 1: Where Do You Investigate First?',
+          prompt:
+            'Your 3 teammates disagree on what is breaking StudyPulse. Choose your Day 1 move—it will spend real budget/time and shape what you uncover tomorrow.',
+          npcPrompt: {
+            npcId: 'diya',
+            text: 'Before we rewrite code blindly, let’s confirm why 42% of students quit at Step 2.',
+          },
+          type: 'decision',
+          nextNodeId: 'sc-day2-pivot',
+          options: [
+            {
+              id: 'interview-users',
+              label: 'Run 5 Live Beta User Calls (₹2,000 • 1 Day)',
+              detail: 'Offer small vouchers to watch 5 Class 10–12 students try StudyPulse live.',
+              tradeoff: 'Costs ₹2,000 and 1 day upfront, leaving ₹8,000 for fixes & launch.',
+              effects: { budget: -2000, daysLeft: -1, trust: 14, morale: 6 },
+              setFlags: { discovered_preset_gap: true },
+              discoverClue: 'Clue: Students want 1-tap NCERT presets, not PDF upload',
+              npcReaction: {
+                npcId: 'diya',
+                text: 'Huge discovery! 4 out of 5 students didn’t have a syllabus PDF on their phone—1-tap presets will fix the drop-off fast.',
+              },
+              impactScore: { communication: 12, analytical: 10 },
+              evidenceNote: 'Invested ₹2,000 in live user discovery before building',
+            },
+            {
+              id: 'tech-audit',
+              label: 'Deep Crash & Latency Audit with Aarav (₹0 • 1 Day)',
+              detail: 'Profile Step 2 server logs and test on older 3GB RAM Android phones.',
+              tradeoff: 'Saves ₹2,000 cash and boosts stability, though UX copy questions remain.',
+              effects: { daysLeft: -1, stability: 18, morale: 4 },
+              setFlags: { discovered_crash_bug: true },
+              discoverClue: 'Clue: Step 2 memory leak crashes 3GB RAM phones',
+              npcReaction: {
+                npcId: 'aarav',
+                text: 'Found it! Our PDF parser overflows memory on budget phones. Patching this will make the app rock-solid.',
+              },
+              impactScore: { technical: 12, analytical: 10 },
+              evidenceNote: 'Diagnosed mobile memory bottleneck via technical audit',
+            },
+            {
+              id: 'early-hype',
+              label: 'Push Campus Teaser Ads Immediately (₹3,000 • 1 Day)',
+              detail: 'Build waitlist momentum right away while fixing bugs later in the week.',
+              tradeoff: 'Drives early signups fast, but sends fresh students into a broken onboarding flow.',
+              effects: { budget: -3000, daysLeft: -1, trust: -12, morale: -10 },
+              setFlags: { pushed_early_hype: true, hype_backfire: true },
+              discoverClue: 'Alert: +180 signups hit broken Step 2 (65 new tickets)',
+              npcReaction: {
+                npcId: 'kabir',
+                text: 'Ouch—we got 180 signups overnight, but most quit on Step 2 and flooded support! We need an urgent rescue.',
+              },
+              impactScore: { leadership: 6 },
+              evidenceNote: 'Tested growth-first launch and observed onboarding churn impact',
+            },
+          ],
+        },
+        'sc-day2-pivot': {
+          id: 'sc-day2-pivot',
+          title: 'Day 2–4: Execute Your Product Rescue',
+          prompt: 'Choose how the team tackles the product bottleneck over the next 2 days.',
+          dynamicPrompts: [
+            {
+              condition: { hasFlags: ['hype_backfire'] },
+              alertBanner: 'Inbox Surge: 65 frustrated beta users are waiting on fixes!',
+              prompt:
+                'Because early ads brought 180 users into broken onboarding, trust dropped to 33%. How do you stabilize the ship over Days 2–4?',
+              npcPrompt: {
+                npcId: 'kabir',
+                text: 'Support is overwhelmed—if we don’t fix onboarding AND calm users now, word-of-mouth will tank.',
+              },
+            },
+            {
+              condition: { hasFlags: ['discovered_preset_gap'] },
+              alertBanner: 'Unlocked Insight: Users want 1-Tap Class 10/12 Presets',
+              prompt:
+                'Your user calls revealed why students quit. Diya and Aarav can now build a targeted fix—how do you deploy Days 2–4?',
+              npcPrompt: {
+                npcId: 'diya',
+                text: 'Because we watched real students, I already sketched the 1-tap preset flow!',
+              },
+            },
+            {
+              condition: { hasFlags: ['discovered_crash_bug'] },
+              alertBanner: 'Unlocked Insight: Step 2 Memory Leak on Budget Androids',
+              prompt:
+                'Aarav isolated the Step 2 memory crash. Choose how to combine engineering reliability with user clarity over Days 2–4.',
+              npcPrompt: {
+                npcId: 'aarav',
+                text: 'I can patch the crash in 24 hours—should we also simplify the UI flow?',
+              },
+            },
+          ],
+          type: 'decision',
+          nextNodeId: 'sc-budget-sprint',
+          options: [
+            {
+              id: 'ship-targeted-presets',
+              label: 'Ship 1-Tap Subject Presets + Lightweight UI (₹1,000 • 2 Days)',
+              detail: 'Replace mandatory PDF upload with instant CBSE/ICSE/State subject presets.',
+              tradeoff: 'Requires 2 full build days, leaving less time for promo graphics.',
+              availableIf: { hasFlags: ['discovered_preset_gap'], varMin: { budget: 1000 } },
+              unavailableReason: 'Requires user-call insight (Run Beta User Calls on Day 1) & ₹1,000.',
+              effects: { budget: -1000, daysLeft: -2, trust: 22, stability: 14, morale: 8 },
+              npcReaction: {
+                npcId: 'diya',
+                text: 'Onboarding completion just jumped from 58% to 89%! Removing PDF friction made all the difference.',
+              },
+              impactScore: { creativity: 10, analytical: 10 },
+              evidenceNote: 'Translated user research directly into 1-tap preset onboarding',
+            },
+            {
+              id: 'ship-crash-hotfix',
+              label: 'Deploy Mobile Memory Hotfix + Simplified Upload (₹1,000 • 2 Days)',
+              detail: 'Aarav eliminates the 3GB RAM crash and adds a skip-for-now button.',
+              tradeoff: 'Makes app super reliable, though onboarding still takes 3 steps.',
+              availableIf: { hasFlags: ['discovered_crash_bug'], varMin: { budget: 1000 } },
+              unavailableReason: 'Requires Technical Audit clue from Day 1 & ₹1,000.',
+              effects: { budget: -1000, daysLeft: -2, stability: 22, trust: 16, morale: 6 },
+              npcReaction: {
+                npcId: 'aarav',
+                text: 'Zero crashes across 50 test runs! Trust is climbing back steadily.',
+              },
+              impactScore: { technical: 10, analytical: 8 },
+              evidenceNote: 'Shipped targeted crash hotfix with safe skip fallback',
+            },
+            {
+              id: 'emergency-triage',
+              label: 'All-Hands Emergency Fix + Honest Apology Email (₹1,500 • 2 Days)',
+              detail: 'Pause all promo, reply personally to all 65 tickets, and ship a clean preset flow.',
+              tradeoff: 'Heavy 2-day sprint lowers morale slightly, but rescues customer trust.',
+              availableIf: { hasFlags: ['hype_backfire'], varMin: { budget: 1500 } },
+              unavailableReason: 'Only triggered during an inbox surge crisis.',
+              effects: { budget: -1500, daysLeft: -2, trust: 26, stability: 18, morale: -4 },
+              setFlags: { hype_backfire: false },
+              npcReaction: {
+                npcId: 'kabir',
+                text: 'Tough 48 hours, but 40 users wrote back thanking us for being honest and fixing it fast!',
+              },
+              impactScore: { leadership: 12, communication: 10 },
+              evidenceNote: 'Recovered from premature launch surge via transparent crisis triage',
+            },
+            {
+              id: 'general-polish',
+              label: 'General Onboarding Redesign & Bug Cleanup (₹2,000 • 2 Days)',
+              detail: 'Trim extra form fields and patch common UI glitches across the app.',
+              tradeoff: 'Solid all-round improvement, though slightly pricier without a narrow clue.',
+              effects: { budget: -2000, daysLeft: -2, trust: 12, stability: 12, morale: 2 },
+              npcReaction: {
+                npcId: 'aarav',
+                text: 'The flow is noticeably cleaner now—let’s allocate our remaining cash carefully.',
+              },
+              impactScore: { analytical: 7, leadership: 6 },
+              evidenceNote: 'Executed balanced general redesign & stability cleanup',
+            },
+          ],
+        },
+        'sc-budget-sprint': {
+          id: 'sc-budget-sprint',
+          title: 'Day 5: Allocate Remaining Cash Before Launch',
+          prompt:
+            'Invest your remaining rupees across engineering hardening, beta re-testing, and launch outreach. Notice your sliders dynamically cap at your actual cash left!',
+          npcPrompt: {
+            npcId: 'kabir',
+            text: 'Remember: running out of cash before launch hurts morale, and skipping stability hurts reviews.',
+          },
+          type: 'allocation',
+          unit: '₹',
+          budgetVar: 'budget',
+          requireFullAllocation: false,
+          nextNodeId: 'sc-day6-ranking',
+          buckets: [
+            {
+              id: 'eng_hardening',
+              label: 'Automated Error Monitoring & Speed Patch',
+              description: '+4% Stability per ₹1,000 invested',
+              min: 0,
+              max: 5000,
+              step: 1000,
+              effectsPerStep: { stability: 4 },
+            },
+            {
+              id: 'beta_retest',
+              label: 'Beta User Re-Testing & Support Care',
+              description: '+4% Trust & +2% Morale per ₹1,000 invested',
+              min: 0,
+              max: 5000,
+              step: 1000,
+              effectsPerStep: { trust: 4, morale: 2 },
+            },
+            {
+              id: 'campus_launch',
+              label: 'Campus Launch Posters & Club Shoutouts',
+              description: '+2% Trust & +2% Morale per ₹1,000 invested',
+              min: 0,
+              max: 5000,
+              step: 1000,
+              effectsPerStep: { trust: 2, morale: 2 },
+            },
+          ],
+          allocationDefaultNpcReaction: {
+            npcId: 'kabir',
+            text: 'Budget locked in! Now let’s align everyone’s final 48-hour sprint order.',
+          },
+        },
+        'sc-day6-ranking': {
+          id: 'sc-day6-ranking',
+          title: 'Day 6: Final 48-Hour Team Priority Order',
+          prompt:
+            'Rank what the 3-person team does FIRST (#1) over the final 2 days before going public.',
+          dynamicPrompts: [
+            {
+              condition: { varMax: { stability: 59 } },
+              alertBanner: 'Warning: Product Stability is still below 60%!',
+              prompt:
+                'Stability is risky right now. Decide which priority goes #1 in the final 48 hours.',
+            },
+          ],
+          type: 'ranking',
+          nextNodeId: 'sc-kabir-comms',
+          items: [
+            {
+              id: 'qa-lockdown',
+              label: 'Aarav: Final stress-test & zero-crash verification on Android',
+              context: 'Protects Stability (+8%) and avoids Day-1 outages.',
+            },
+            {
+              id: 'user-winback',
+              label: 'Diya + Kabir: Invite angry beta users back to test the new flow',
+              context: 'Boosts Customer Trust (+8%) and Team Morale (+4%).',
+            },
+            {
+              id: 'promo-push',
+              label: 'Kabir: Finalize launch reel & referral reward badge',
+              context: 'Boosts launch buzz (+4% Trust, +4% Morale).',
+            },
+          ],
+          rankingEffects: [
+            {
+              topItemId: 'qa-lockdown',
+              effects: { daysLeft: -2, stability: 8, morale: 2 },
+              npcReaction: {
+                npcId: 'aarav',
+                text: 'Stress test passed under 500 simulated students! Ready for launch.',
+              },
+              evidenceNote: 'Put reliability first during final 48-hour launch lockdown',
+            },
+            {
+              topItemId: 'user-winback',
+              effects: { daysLeft: -2, trust: 8, morale: 4 },
+              npcReaction: {
+                npcId: 'diya',
+                text: 'Seeing returning beta users smile gave the whole team fresh energy!',
+              },
+              evidenceNote: 'Prioritized winning back early frustrated beta users',
+            },
+            {
+              topItemId: 'promo-push',
+              effects: { daysLeft: -2, trust: 4, morale: 4 },
+              npcReaction: {
+                npcId: 'kabir',
+                text: 'Launch deck and referral badge are crisp and ready for campus clubs!',
+              },
+              evidenceNote: 'Prioritized launch visibility in the final sprint',
+            },
+          ],
+        },
+        'sc-kabir-comms': {
+          id: 'sc-kabir-comms',
+          title: 'Day 7 Morning: Reply to Co-Founder Kabir',
+          prompt:
+            'Before hitting "Publish", Kabir messages you asking why you made the trade-offs you chose this week. Send a short reply to align the team.',
+          npcPrompt: {
+            npcId: 'kabir',
+            text: 'We’re minutes from launch! What’s our core lesson from this week’s trade-offs?',
+          },
+          type: 'comms',
+          commsChannel: '#launch-war-room',
+          commsRecipient: 'Kabir (Co-Founder)',
+          commsPlaceholder: 'Reply to Kabir in your own words...',
+          commsMinLength: 18,
+          commsStarterChips: [
+            'I prioritized fixing real user friction first because',
+            'Balancing our ₹10,000 cash meant',
+            'Next week we should monitor',
+          ],
+        },
+      },
+      outcomeRules: [
+        {
+          tier: 'Mission Success',
+          condition: {
+            varMin: { trust: 65, stability: 65, morale: 55, budget: 0 },
+          },
+          headline: 'StudyPulse Launched Cleanly & Won Student Trust!',
+          accomplished: [
+            'Kept StudyPulse solvent while raising Customer Trust and Stability above 65%.',
+            'Aligned Aarav, Diya, and Kabir around real evidence instead of guesswork.',
+            'Turned an onboarding crisis into a reliable product launch.',
+          ],
+          differently: [
+            'Compare how a Tech-First audit vs. User-Interview path changes remaining cash.',
+            'Try keeping a ₹1,000+ reserve buffer for unexpected post-launch server spikes.',
+          ],
+          xpMultiplier: 1.15,
+        },
+        {
+          tier: 'Partial Success',
+          condition: {
+            varMin: { trust: 50, stability: 50, budget: 0 },
+          },
+          headline: 'StudyPulse Launched with Valuable Lessons — Room to Strengthen!',
+          accomplished: [
+            'Got StudyPulse live within the 7-day window without running out of cash.',
+            'Stabilized core experience enough for early student adopters.',
+          ],
+          differently: [
+            'Investigating the root cause on Day 1 unlocks targeted fixes that raise Trust & Stability much faster.',
+            'Allocating slightly more cash to beta re-testing or error monitoring pushes metrics above 65%.',
+          ],
+          xpMultiplier: 1.0,
+        },
+        {
+          tier: 'Mission Setback',
+          headline: 'Rough Launch Week — Critical Founder Trade-Offs Uncovered!',
+          accomplished: [
+            'Experienced firsthand how premature promotion or under-tested flows strain support and morale.',
+            'Gathered real diagnostic evidence about product vs. growth sequencing.',
+          ],
+          differently: [
+            'Pause marketing until onboarding friction and crash bugs are resolved.',
+            'Use Day 1 discovery (user calls or technical audit) to unlock higher-impact Day 2 fixes.',
+          ],
+          xpMultiplier: 0.85,
+        },
+      ],
+    },
     steps: [
       {
         id: 'sc-investigate',
@@ -854,3 +1248,8 @@ export const CORE_MISSIONS: Mission[] = [
     ],
   },
 ];
+
+export const CORE_MISSIONS: Mission[] = BASE_CORE_MISSIONS.map((m) => ({
+  ...m,
+  simulation: m.simulation || EXTRA_REACTIVE_SIMULATIONS[m.id],
+}));

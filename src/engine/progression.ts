@@ -223,6 +223,7 @@ export function createDemoAlexProfile(): PlayerProfile {
     avatarId: 'aria',
     isDemo: true,
     createdAt: new Date().toISOString(),
+    profileCompletedDetails: true,
   };
 }
 
