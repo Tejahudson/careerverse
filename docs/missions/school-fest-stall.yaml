@@ -1,0 +1,108 @@
+# CareerVerse narrative design draft. Not loaded by the runtime.
+schema_version: 1
+id: "where-did-everyone-go"
+title: "Where Did Everyone Go?"
+status: "design_draft_not_wired_into_game"
+audience: "Early teens exploring careers before or after Class 10"
+estimated_play_minutes: 5
+player_role: "A student running the school-fest lemonade stall with Kabir"
+premise: "Anu promised to buy two cups, then walked straight past. Ten minutes before the bell, the ice is melting and only four cups have sold."
+design_goal: "Make the player want to find out why people walk past, then let them make a change of their own and see who it helps."
+characters:
+  anu: "A friend who is on her way to the quiz. She can explain why she walked past and knows where the rest of her group is."
+  kabir: "Your stall partner. He can pour, take payments or help with signs. He does not tell you what to do."
+  samosa_vendor: "Runs the stall next door. Has their own queue and can help separate the two lines."
+starting_state:
+  round: "first_break"
+  minutes_left: 10
+  price_inr: 30
+  cups_sold: 4
+  cups_remaining: 40
+  price_sign: "flat_on_table"
+  direction_arrow: "points_to_courtyard"
+  queues: "separate_but_unmarked"
+scenes:
+  - id: "opening"
+    narration: "Anu texts, 'Save me two.' A minute later she walks straight past your lemonade stall with three classmates. Kabir checks the icebox. 'Ten minutes till the bell. We've sold four cups.' The price sign is lying flat on the table."
+    prompt: "What do you do first?"
+  - id: "first_clue"
+    narration: "Anu turns and jogs back. 'I thought you moved. The arrow by the stairs points to the courtyard.' One of her friends stops and asks, 'How long is the wait?' Kabir sets an empty cup on the table."
+    prompt: "What do you do?"
+  - id: "attention"
+    narration: "Two students wait while Kabir starts pouring. The third heads off to meet their team. Anu says, 'We're going to the quiz. There are six more of us over there. How much is a cup?' She leans over to read the flat sign."
+    prompt: "What do you say or do?"
+  - id: "two_queues"
+    narration: "Three more students come over. Two buy the first cups Kabir has ready. Someone near the back asks, 'Is this the lemonade line or the samosa line?' The two queues are starting to merge."
+    prompt: "What do you do about the mix-up, if anything?"
+  - id: "canonical_close"
+    narration: "You put a strip of tape down the middle and stand up the price sign at the lemonade line. The samosa seller points their customers to the other side. Two students switch to the lemonade line, and three more cups sell before the bell. Nine sold in all, up from four. On her way to the quiz, Anu points toward the stairs. 'That arrow still sends people to the courtyard.'"
+    prompt: "At the next break, what would you keep the same, and what would you try differently?"
+playtest_path:
+  - from: "opening"
+    player_action: "Call out to Anu."
+    resolution: "Reveal the misleading arrow and introduce a real customer's concern about the wait."
+    to: "first_clue"
+    cups_sold: 4
+  - from: "first_clue"
+    player_action: "Tell them the lemonade will be ready in a few minutes and ask what they're doing next."
+    suggested_dialogue: "Just a few minutes. What are you doing after this? Your lemonade will be ready by the time you tell me."
+    resolution: "Two students wait, one leaves, Kabir pours, and Anu mentions the quiz group. The reassurance buys time, not guaranteed sales."
+    to: "attention"
+    cups_sold: 4
+  - from: "attention"
+    player_action: "Call the others over for a quick refreshment."
+    suggested_dialogue: "Quick lemonade before the quiz? We have some ready. It's ₹30 a cup."
+    resolution: "Three more students approach. Two cups sell, but the extra traffic exposes the unmarked queues."
+    to: "two_queues"
+    cups_sold: 6
+  - from: "two_queues"
+    player_action: "Put a line down to divide the queues."
+    resolution: "Ask the next stall to cooperate, mark the split and stand up the price sign. Three more cups sell; the bad arrow remains."
+    to: "canonical_close"
+    cups_sold: 9
+alternate_actions:
+  - intent: "inspect_or_fix_arrow"
+    when: "any time before the bell"
+    consequence: "More people can find the stall. Wait time and price visibility still depend on what the player does there."
+    clue: "A group was following a poster that pointed to the courtyard."
+  - intent: "make_price_visible_or_compare_prices"
+    when: "any time before the bell"
+    consequence: "Standing up the sign lets nearby students decide without asking. Comparing prices reveals the other stall also charges ₹30; lowering the price is an option, not a required answer."
+    clue: "The price was hidden from people standing in the queue."
+  - intent: "prepare_cups_before_inviting_people"
+    when: "any time before the bell"
+    consequence: "A few cups are ready for an immediate sale. Pouring too many before anyone is coming risks melted ice and warm lemonade."
+    clue: "The quiz group has time for a quick handoff, not a long wait."
+  - intent: "ask_the_next_stall_or_mark_the_queues"
+    when: "before or during a queue mix-up"
+    consequence: "People join the correct queue. If the player does this early, skip the queue-mix-up beat instead of forcing it to happen."
+    clue: "The line that looks slow may belong to the other stall."
+  - intent: "combine_actions_or_delegate"
+    when: "when both people are available"
+    consequence: "Kabir can handle one compatible job while the player does another. Narrate which bottlenecks improved and don't invent a new problem just to preserve the plot."
+    clue: "The player does not have to handle every task alone."
+  - intent: "unlisted_action"
+    when: "always"
+    consequence: "If the action is feasible, honor it and resolve the trade-off. If intent is unclear, ask one neutral clarification. If infeasible, explain the immediate constraint in-world and let the player revise."
+    clue: "There is no hidden approved-answer list."
+facilitator_rules:
+  - "Ask for an action in the player's own words before offering examples. If they're stuck, give two or three concrete things they can examine, not labels like Science or Commerce."
+  - "Reveal information through people and visible changes. Do not reveal the arrow problem until the player learns about it or sees it."
+  - "Track time, sales, discovery and bottlenecks separately. The nine-cup outcome belongs only to the canonical playtest path. Other choices are not locked to that result."
+  - "Use plausible quantities and keep cups remaining consistent with sales. The canonical path ends with 35 unsold cups and ₹270 total sales, not profit."
+  - "Don't force a surprise after a player already prevented it. If the player ends early or the bell rings, close on the state they created rather than nudging them to all scenes."
+  - "NOVA is optional. If used, offer one grounded hint when asked or reflect an observed choice after the round. Don't assign scores, aptitude or stream recommendations from a single run."
+debrief:
+  canonical_observation: "You asked Anu what happened, brought people over, then separated the two queues when the extra customers caused confusion."
+  canonical_consequence: "You made five more sales before the bell, but new customers could still be sent the wrong way by the arrow."
+  next_round_options:
+    - "Fix the arrow first and see whether that changes who arrives."
+    - "Keep the split queue and test a faster handoff."
+    - "Keep the setup as it is and try a different change the player suggests."
+  evidence_note: "Record actions and consequences as observations. If the player wants to reflect, ask what they enjoyed separately. No career-fit score."
+acceptance_checks:
+  - "The canonical chat route reaches nine total sales, with no predetermined career recommendation."
+  - "A player who marks the queues early does not get a forced queue mix-up."
+  - "A player who never calls Anu can still discover useful clues by watching, exploring or asking someone else."
+  - "A feasible combined action is accepted even if it isn't in the playtest transcript."
+  - "The story ends cleanly if the player doesn't sell another cup."
