@@ -71,6 +71,139 @@ CareerVerse/
 └── package.json
 ```
 
+### System & Module Graph
+
+```mermaid
+flowchart TB
+    subgraph ClientUI["Frontend UI Layer - React 19 + TypeScript + Tailwind + Framer Motion"]
+        LP["LandingPage.tsx - Start Adventure or Play Demo Alex"]
+        OB["OnboardingWizard.tsx - Quick Launch: Name, Stage, Avatar"]
+        GL["GameLayout.tsx - 3-Stage Journey Tracker and 9-Screen Nav"]
+
+        AH["AdventureHomeScreen.tsx - Next Step, Mystery Dossier, Progressive Profile"]
+        WM["WorldMapScreen.tsx - 4 Career Worlds"]
+        MR["MissionRunnerScreen.tsx - Crisis Hook, Live Meters, Comms, Outcomes"]
+        SSV["SimSceneVisuals.tsx - Live NPC Cards, Telemetry, SVG Scenes"]
+        CP["CharacterProfileScreen.tsx - 6-Axis Recharts Radar and 3 Pathways"]
+        ST["SkillTreeScreen.tsx - Interactive SVG Bezier Node Graph"]
+        QS["QuestsScreen.tsx - Daily Quests, Boss Missions, Side Quests"]
+        SEC["SecondaryScreens.tsx - Achievements, NOVA Chat, Settings Telemetry"]
+
+        LP --> OB
+        LP -->|"Play Demo"| GL
+        OB --> GL
+        GL --> AH
+        GL --> WM
+        GL --> MR
+        MR --> SSV
+        GL --> CP
+        GL --> ST
+        GL --> QS
+        GL --> SEC
+    end
+
+    subgraph GameCore["Client Deterministic Game & Simulation Engine"]
+        GC["GameContext.tsx - Central RPG State and Replay-Safe Updates"]
+        SE["simulationEngine.ts - World State, Conditions, Branching, Outcomes"]
+        PR["progression.ts - XP Curve, Leveling, 7 Achievements, Attributes"]
+        AN["analytics.ts - Privacy-Safe Playtest Funnel and Timers"]
+        SFX["sound.ts - Web Audio API Synth SFX"]
+        DATA["Data Modules: worlds.ts, missions.ts, reactiveSimulations.ts, opportunities.ts"]
+        NAPI["novaApi.ts - Typed Client Fetch Layer"]
+
+        DATA --> SE
+        MR <--> SE
+        GC <--> PR
+        GC --> AN
+        GC --> SFX
+        WM --> DATA
+        QS --> DATA
+        GC --> NAPI
+    end
+
+    subgraph Storage["Browser Persistence - Zero Backend DB"]
+        LS1[("localStorage: careerverse_save_v1")]
+        LS2[("localStorage: careerverse_analytics_v1")]
+        SS1[("sessionStorage: Step Elapsed Timers")]
+
+        GC <--> LS1
+        AN --> LS2
+        AN <--> SS1
+    end
+
+    subgraph Contracts["Shared Contracts"]
+        SH["shared/types.ts - GameState, Mission, ReactiveSimulationConfig, SkillTree"]
+    end
+
+    subgraph Backend["Express API Server - server/index.ts on Port 3001"]
+        API_H["GET /api/health - Gemini Status and Model"]
+        API_AM["POST /api/nova/analyze-mission"]
+        API_REC["POST /api/nova/recommendations"]
+        API_ST["POST /api/nova/skill-tree"]
+        API_Q["POST /api/nova/quests and /api/nova/adapt-quest"]
+        API_FM["POST /api/nova/followup-mission"]
+        API_CH["POST /api/nova/chat"]
+
+        GC_CLIENT["geminiClient.ts - Server-Side REST Client with 429/503 Retry"]
+        ZOD["schemas.ts - Zod Structured JSON Validation"]
+        DEMO["demoFallback.ts - Deterministic Demo AI Simulation"]
+
+        API_AM & API_REC & API_ST & API_Q & API_FM & API_CH --> GC_CLIENT
+        GC_CLIENT --> ZOD
+        ZOD -->|"Valid JSON"| API_AM
+        GC_CLIENT -->|"No API Key or Error Fallback"| DEMO
+    end
+
+    subgraph ExternalAI["Google Gemini API"]
+        GEM["gemini-3.5-flash-lite - Structured JSON Output"]
+    end
+
+    NAPI -->|"HTTP JSON /api/*"| API_H
+    NAPI -->|"HTTP JSON /api/nova/*"| API_AM
+    NAPI -->|"HTTP JSON /api/nova/*"| API_REC
+    NAPI -->|"HTTP JSON /api/nova/*"| API_ST
+    NAPI -->|"HTTP JSON /api/nova/*"| API_Q
+    NAPI -->|"HTTP JSON /api/nova/*"| API_FM
+    NAPI -->|"HTTP JSON /api/nova/*"| API_CH
+
+    GC_CLIENT -->|"HTTPS + .env GEMINI_API_KEY"| GEM
+    SH -.-> ClientUI
+    SH -.-> GameCore
+    SH -.-> Backend
+```
+
+### Core Gameplay & NOVA Intelligence Loop
+
+```mermaid
+sequenceDiagram
+    actor Student
+    participant UI as MissionRunnerScreen + SimSceneVisuals
+    participant Engine as simulationEngine.ts
+    participant Context as GameContext.tsx
+    participant Server as Express + Zod + Gemini or DemoFallback
+
+    Student->>UI: Launches Mission (e.g. Startup Crisis)
+    UI->>Engine: createInitialSimState() -> Crisis Hook and Starting Meters
+    loop Each Simulation Node (Decision, Puzzle, Allocation, Ranking, Comms)
+        Student->>UI: Chooses action, allocates resources, or replies to NPC
+        UI->>Engine: applyDecision / applyAllocation / applyRanking
+        Engine-->>UI: Updated World State, Unlocked Clues, Conditional Prompts, NPC Reaction
+    end
+    Student->>UI: Submits Pulse Check (Enjoyment + Difficulty)
+    UI->>Engine: evaluateOutcome() -> Mission Success / Partial Success / Setback
+    UI->>Context: submitMissionCompletion(decisions, worldState, outcomeTier, commsText)
+    Context->>Server: POST /api/nova/analyze-mission
+    alt GEMINI_API_KEY configured & Zod valid
+        Server->>Server: Call gemini-3.5-flash-lite + validate with MissionAnalysisSchema
+        Server-->>Context: Live NOVA Analysis and Updated Insight (mode: live)
+    else Key missing or Gemini unavailable
+        Server->>Server: buildDemoMissionAnalysis()
+        Server-->>Context: Deterministic Analysis (mode: demo)
+    end
+    Context->>Context: Award XP (0 duplicate XP on replay), Update Radar Evidence, Unlock Badges
+    Context-->>Student: Render Outcome Comparison, Evidence Log, and Next Recommended Action
+```
+
 ## 6. Technologies Used
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Framer Motion, Lucide React, Recharts
